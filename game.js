@@ -173,6 +173,51 @@ function startGame() {
   resetGame();
 }
 
+let audioCtx = null;
+
+function getAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration, type = "sine", volume = 0.08, delay = 0) {
+  const ac = getAudioContext();
+  if (!ac) return;
+  const now = ac.currentTime + delay;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playMoveSound() {
+  playTone(540, 0.055, "sine", 0.045);
+}
+
+function playCollisionSound() {
+  playTone(160, 0.14, "sawtooth", 0.07);
+}
+
+function playDeliverySound() {
+  playTone(523.25, 0.12, "triangle", 0.08, 0);
+  playTone(659.25, 0.12, "triangle", 0.08, 0.1);
+  playTone(783.99, 0.24, "triangle", 0.09, 0.2);
+}
+
 function updateHud() {
   levelDisplay.textContent = String(state.level);
   movesDisplay.textContent = String(state.moves);
@@ -219,6 +264,7 @@ function movePlayer(dx, dy) {
   if (isObstacle(nextX, nextY)) {
     state.routeQueue = [];
     state.collisionFlash = 0.35;
+    playCollisionSound();
     updateHud();
     return false;
   }
@@ -233,8 +279,11 @@ function movePlayer(dx, dy) {
     state.routeQueue = [];
     const points = Math.max(50, 200 - state.moves * 2);
     state.score += points;
+    playDeliverySound();
     winMessage.textContent = `Level ${state.level} completed! +${points} pts (reached DST in ${state.moves} moves).`;
     winOverlay.classList.remove("hidden");
+  } else {
+    playMoveSound();
   }
 
   updateHud();
@@ -688,6 +737,7 @@ function animate(time) {
         state.gameOver = true;
         state.routeQueue = [];
         state.collisionFlash = 0.5;
+        playCollisionSound();
         gameOverOverlay.querySelector("h2").textContent = "Packet Intercepted!";
         gameOverOverlay.querySelector("p").textContent =
           "A moving network hazard hit your packet. Try routing around it.";
