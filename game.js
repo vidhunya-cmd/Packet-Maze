@@ -104,6 +104,94 @@ function movePlayer(dx, dy) {
   render();
 }
 
+function drawNetworkPaths() {
+  const isWalkable = (x, y) =>
+    y >= 0 && y < ROWS && x >= 0 && x < COLS && MAZE[y][x] !== 1;
+
+  ctx.save();
+  ctx.lineCap = "round";
+
+  // Draw glowing links between adjacent walkable tiles
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (!isWalkable(x, y)) continue;
+
+      const cx = x * TILE_SIZE + TILE_SIZE / 2;
+      const cy = y * TILE_SIZE + TILE_SIZE / 2;
+
+      const neighbors = [
+        { nx: x + 1, ny: y },
+        { nx: x, ny: y + 1 },
+      ];
+
+      neighbors.forEach(({ nx, ny }) => {
+        if (!isWalkable(nx, ny)) return;
+        const ncx = nx * TILE_SIZE + TILE_SIZE / 2;
+        const ncy = ny * TILE_SIZE + TILE_SIZE / 2;
+
+        // Outer glow
+        ctx.strokeStyle = "rgba(0, 212, 255, 0.22)";
+        ctx.lineWidth = 6;
+        ctx.shadowColor = "#00d4ff";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(ncx, ncy);
+        ctx.stroke();
+
+        // Crisp inner core line
+        ctx.strokeStyle = "rgba(110, 238, 255, 0.65)";
+        ctx.lineWidth = 1.6;
+        ctx.shadowBlur = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(ncx, ncy);
+        ctx.stroke();
+      });
+    }
+  }
+
+  // Draw connected network nodes on walkable tiles
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const tile = MAZE[y][x];
+      if (tile === 1 || tile === 2 || tile === 3) continue;
+
+      const degree =
+        (isWalkable(x + 1, y) ? 1 : 0) +
+        (isWalkable(x - 1, y) ? 1 : 0) +
+        (isWalkable(x, y + 1) ? 1 : 0) +
+        (isWalkable(x, y - 1) ? 1 : 0);
+
+      const cx = x * TILE_SIZE + TILE_SIZE / 2;
+      const cy = y * TILE_SIZE + TILE_SIZE / 2;
+      const isHub = degree >= 3;
+      const radius = isHub ? 5.5 : 3.2;
+
+      ctx.shadowColor = "#00e5ff";
+      ctx.shadowBlur = isHub ? 12 : 6;
+
+      // Outer ring for hub/junction nodes
+      if (isHub) {
+        ctx.fillStyle = "#061b38";
+        ctx.strokeStyle = "#00e5ff";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = isHub ? "#7af2ff" : "#00c8ff";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawGrid() {
   // Deep dark-blue arena gradient
   const bgGrad = ctx.createRadialGradient(
@@ -121,7 +209,7 @@ function drawGrid() {
 
   // Faint glowing network lines across the arena
   ctx.save();
-  ctx.strokeStyle = "rgba(0, 212, 255, 0.09)";
+  ctx.strokeStyle = "rgba(0, 212, 255, 0.08)";
   ctx.lineWidth = 1;
   for (let x = 0; x <= COLS; x++) {
     const px = x * TILE_SIZE;
@@ -139,29 +227,37 @@ function drawGrid() {
   }
   ctx.restore();
 
+  // Draw walls first
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
+      if (MAZE[y][x] !== 1) continue;
       const px = x * TILE_SIZE;
       const py = y * TILE_SIZE;
-      const tile = MAZE[y][x];
+      ctx.fillStyle = "#0d2445";
+      ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = "rgba(0, 212, 255, 0.3)";
+      ctx.lineWidth = 1.25;
+      ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    }
+  }
 
-      if (tile === 1) {
-        ctx.fillStyle = "#0e274a";
-        ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-        ctx.strokeStyle = "rgba(0, 212, 255, 0.35)";
-        ctx.lineWidth = 1.25;
-        ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-      } else {
-        // Subtle intersection node dot for the network feel
-        ctx.fillStyle = "rgba(0, 229, 255, 0.16)";
-        ctx.fillRect(px + TILE_SIZE / 2 - 1, py + TILE_SIZE / 2 - 1, 2, 2);
-      }
+  // Draw glowing connected network paths and nodes
+  drawNetworkPaths();
+
+  // Draw SRC and DST endpoint nodes on top
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const tile = MAZE[y][x];
+      if (tile !== 2 && tile !== 3) continue;
+
+      const px = x * TILE_SIZE;
+      const py = y * TILE_SIZE;
 
       if (tile === 2) {
-        ctx.fillStyle = "rgba(0, 229, 255, 0.18)";
+        ctx.fillStyle = "rgba(0, 229, 255, 0.2)";
         ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
         ctx.strokeStyle = "#00e5ff";
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.8;
         ctx.strokeRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
         ctx.fillStyle = "#00e5ff";
         ctx.font = "bold 9px sans-serif";
@@ -171,7 +267,7 @@ function drawGrid() {
       }
 
       if (tile === 3) {
-        ctx.fillStyle = "rgba(34, 245, 154, 0.18)";
+        ctx.fillStyle = "rgba(34, 245, 154, 0.2)";
         ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
         ctx.strokeStyle = "#22f59a";
         ctx.lineWidth = 2;
