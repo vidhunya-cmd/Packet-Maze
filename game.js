@@ -41,6 +41,7 @@ const state = {
   trail: [],
   routeQueue: [],
   routeTimer: 0,
+  collisionFlash: 0,
 };
 
 function findTile(type) {
@@ -61,6 +62,7 @@ function resetGame() {
   state.trail = [{ x: start.x, y: start.y }];
   state.routeQueue = [];
   state.routeTimer = 0;
+  state.collisionFlash = 0;
   state.moves = 0;
   state.won = false;
   winOverlay.classList.add("hidden");
@@ -79,21 +81,36 @@ function updateHud() {
   movesDisplay.textContent = String(state.moves);
   if (!state.started) {
     statusDisplay.textContent = "READY";
+    statusDisplay.style.color = "";
   } else if (state.won) {
     statusDisplay.textContent = "DELIVERED";
+    statusDisplay.style.color = "#22f59a";
+  } else if (state.collisionFlash > 0) {
+    statusDisplay.textContent = "BLOCKED";
+    statusDisplay.style.color = "#ff4d6d";
   } else {
     statusDisplay.textContent = "ROUTING";
+    statusDisplay.style.color = "";
   }
 }
 
+function isObstacle(x, y) {
+  return y < 0 || y >= ROWS || x < 0 || x >= COLS || MAZE[y][x] === 1;
+}
+
 function movePlayer(dx, dy) {
-  if (!state.started || state.won) return;
+  if (!state.started || state.won) return false;
 
   const nextX = state.player.x + dx;
   const nextY = state.player.y + dy;
 
-  if (nextY < 0 || nextY >= ROWS || nextX < 0 || nextX >= COLS) return;
-  if (MAZE[nextY][nextX] === 1) return;
+  // Collision detection with network obstacles / arena bounds
+  if (isObstacle(nextX, nextY)) {
+    state.routeQueue = [];
+    state.collisionFlash = 0.35;
+    updateHud();
+    return false;
+  }
 
   state.player.x = nextX;
   state.player.y = nextY;
@@ -108,6 +125,7 @@ function movePlayer(dx, dy) {
 
   updateHud();
   render();
+  return true;
 }
 
 function drawNetworkPaths() {
@@ -352,21 +370,22 @@ function drawPacket(time = 0) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Soft outer radial halo
+  // Soft outer radial halo (flashes red on obstacle collision)
+  const hit = state.collisionFlash > 0;
   const halo = ctx.createRadialGradient(0, 0, half * 0.2, 0, 0, half * 2.1);
-  halo.addColorStop(0, "rgba(0, 229, 255, 0.55)");
-  halo.addColorStop(0.5, "rgba(0, 180, 255, 0.18)");
-  halo.addColorStop(1, "rgba(0, 180, 255, 0)");
+  halo.addColorStop(0, hit ? "rgba(255, 77, 109, 0.7)" : "rgba(0, 229, 255, 0.55)");
+  halo.addColorStop(0.5, hit ? "rgba(255, 77, 109, 0.24)" : "rgba(0, 180, 255, 0.18)");
+  halo.addColorStop(1, hit ? "rgba(255, 77, 109, 0)" : "rgba(0, 180, 255, 0)");
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(0, 0, half * 2.1, 0, Math.PI * 2);
   ctx.fill();
 
   // Glowing outer diamond packet body
-  ctx.shadowColor = "#00e5ff";
+  ctx.shadowColor = hit ? "#ff4d6d" : "#00e5ff";
   ctx.shadowBlur = 16;
-  ctx.fillStyle = "#00e5ff";
-  ctx.strokeStyle = "#d8fbff";
+  ctx.fillStyle = hit ? "#ff4d6d" : "#00e5ff";
+  ctx.strokeStyle = hit ? "#ffd6de" : "#d8fbff";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(0, -half);
@@ -466,6 +485,14 @@ function findRoute(start, target) {
 function animate(time) {
   const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0.016;
   lastTime = time;
+
+  // Decay collision feedback flash
+  if (state.collisionFlash > 0) {
+    state.collisionFlash = Math.max(0, state.collisionFlash - dt);
+    if (state.collisionFlash === 0) {
+      updateHud();
+    }
+  }
 
   // Step through queued click-to-route waypoints
   if (state.started && !state.won && state.routeQueue.length > 0) {
