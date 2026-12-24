@@ -39,6 +39,8 @@ const state = {
   player: { x: 1, y: 1 },
   renderPos: { x: 1, y: 1 },
   trail: [],
+  routeQueue: [],
+  routeTimer: 0,
 };
 
 function findTile(type) {
@@ -57,6 +59,8 @@ function resetGame() {
   state.player = { x: start.x, y: start.y };
   state.renderPos = { x: start.x, y: start.y };
   state.trail = [{ x: start.x, y: start.y }];
+  state.routeQueue = [];
+  state.routeTimer = 0;
   state.moves = 0;
   state.won = false;
   winOverlay.classList.add("hidden");
@@ -402,9 +406,76 @@ function render(time = 0) {
 
 let lastTime = 0;
 
+function findRoute(start, target) {
+  if (
+    target.y < 0 ||
+    target.y >= ROWS ||
+    target.x < 0 ||
+    target.x >= COLS ||
+    MAZE[target.y][target.x] === 1
+  ) {
+    return [];
+  }
+
+  const key = (x, y) => `${x},${y}`;
+  const queue = [{ x: start.x, y: start.y }];
+  const visited = new Set([key(start.x, start.y)]);
+  const parent = new Map();
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (cur.x === target.x && cur.y === target.y) {
+      const path = [];
+      let step = cur;
+      while (step.x !== start.x || step.y !== start.y) {
+        path.push({ x: step.x, y: step.y });
+        step = parent.get(key(step.x, step.y));
+      }
+      path.reverse();
+      return path;
+    }
+
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      const nk = key(nx, ny);
+      if (
+        ny >= 0 &&
+        ny < ROWS &&
+        nx >= 0 &&
+        nx < COLS &&
+        MAZE[ny][nx] !== 1 &&
+        !visited.has(nk)
+      ) {
+        visited.add(nk);
+        parent.set(nk, cur);
+        queue.push({ x: nx, y: ny });
+      }
+    }
+  }
+
+  return [];
+}
+
 function animate(time) {
   const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0.016;
   lastTime = time;
+
+  // Step through queued click-to-route waypoints
+  if (state.started && !state.won && state.routeQueue.length > 0) {
+    state.routeTimer += dt;
+    if (state.routeTimer >= 0.14) {
+      state.routeTimer = 0;
+      const next = state.routeQueue.shift();
+      movePlayer(next.x - state.player.x, next.y - state.player.y);
+    }
+  }
 
   // Smoothly interpolate packet position toward target tile
   const speed = 16;
@@ -445,11 +516,37 @@ window.addEventListener("keydown", (event) => {
     startGame();
   }
 
+  // Manual keyboard input overrides any queued click-route
+  if (isMoveKey) {
+    state.routeQueue = [];
+  }
+
   if (key === "arrowup" || key === "w") movePlayer(0, -1);
   else if (key === "arrowdown" || key === "s") movePlayer(0, 1);
   else if (key === "arrowleft" || key === "a") movePlayer(-1, 0);
   else if (key === "arrowright" || key === "d") movePlayer(1, 0);
   else if (key === "r" && state.started) resetGame();
+});
+
+canvas.addEventListener("click", (event) => {
+  if (!state.started) {
+    startGame();
+  }
+  if (state.won) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const clickX = (event.clientX - rect.left) * scaleX;
+  const clickY = (event.clientY - rect.top) * scaleY;
+  const tileX = Math.floor(clickX / TILE_SIZE);
+  const tileY = Math.floor(clickY / TILE_SIZE);
+
+  const route = findRoute(state.player, { x: tileX, y: tileY });
+  if (route.length > 0) {
+    state.routeQueue = route;
+    state.routeTimer = 0.14;
+  }
 });
 
 startBtn.addEventListener("click", startGame);
