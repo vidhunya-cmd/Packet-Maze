@@ -37,6 +37,7 @@ const state = {
   level: 1,
   moves: 0,
   player: { x: 1, y: 1 },
+  renderPos: { x: 1, y: 1 },
   trail: [],
 };
 
@@ -54,6 +55,7 @@ function findTile(type) {
 function resetGame() {
   const start = findTile(2);
   state.player = { x: start.x, y: start.y };
+  state.renderPos = { x: start.x, y: start.y };
   state.trail = [{ x: start.x, y: start.y }];
   state.moves = 0;
   state.won = false;
@@ -286,15 +288,18 @@ function drawTrail() {
   if (state.trail.length < 2) return;
 
   ctx.save();
-  ctx.strokeStyle = "rgba(0, 229, 255, 0.35)";
+  ctx.strokeStyle = "rgba(0, 229, 255, 0.38)";
   ctx.lineWidth = 4;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
 
   state.trail.forEach((pt, idx) => {
-    const cx = pt.x * TILE_SIZE + TILE_SIZE / 2;
-    const cy = pt.y * TILE_SIZE + TILE_SIZE / 2;
+    const isLast = idx === state.trail.length - 1;
+    const tx = isLast ? state.renderPos.x : pt.x;
+    const ty = isLast ? state.renderPos.y : pt.y;
+    const cx = tx * TILE_SIZE + TILE_SIZE / 2;
+    const cy = ty * TILE_SIZE + TILE_SIZE / 2;
     if (idx === 0) ctx.moveTo(cx, cy);
     else ctx.lineTo(cx, cy);
   });
@@ -304,8 +309,8 @@ function drawTrail() {
 }
 
 function drawPacket(time = 0) {
-  const cx = state.player.x * TILE_SIZE + TILE_SIZE / 2;
-  const cy = state.player.y * TILE_SIZE + TILE_SIZE / 2;
+  const cx = state.renderPos.x * TILE_SIZE + TILE_SIZE / 2;
+  const cy = state.renderPos.y * TILE_SIZE + TILE_SIZE / 2;
   const pulse = 1 + Math.sin(time * 0.005) * 0.1;
   const half = TILE_SIZE * 0.28 * pulse;
 
@@ -364,7 +369,25 @@ function render(time = 0) {
   drawPacket(time);
 }
 
+let lastTime = 0;
+
 function animate(time) {
+  const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0.016;
+  lastTime = time;
+
+  // Smoothly interpolate packet position toward target tile
+  const speed = 16;
+  const factor = 1 - Math.exp(-speed * dt);
+  state.renderPos.x += (state.player.x - state.renderPos.x) * factor;
+  state.renderPos.y += (state.player.y - state.renderPos.y) * factor;
+
+  if (Math.abs(state.player.x - state.renderPos.x) < 0.005) {
+    state.renderPos.x = state.player.x;
+  }
+  if (Math.abs(state.player.y - state.renderPos.y) < 0.005) {
+    state.renderPos.y = state.player.y;
+  }
+
   render(time);
   requestAnimationFrame(animate);
 }
