@@ -119,7 +119,8 @@ function movePlayer(dx, dy) {
 
   if (MAZE[nextY][nextX] === 3) {
     state.won = true;
-    winMessage.textContent = `Delivered in ${state.moves} moves.`;
+    state.routeQueue = [];
+    winMessage.textContent = `Level ${state.level} completed! Packet reached DST in ${state.moves} moves.`;
     winOverlay.classList.remove("hidden");
   }
 
