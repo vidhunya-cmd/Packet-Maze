@@ -3,6 +3,7 @@ const ctx = canvas.getContext("2d");
 
 const levelDisplay = document.getElementById("levelDisplay");
 const movesDisplay = document.getElementById("movesDisplay");
+const scoreDisplay = document.getElementById("scoreDisplay");
 const statusDisplay = document.getElementById("statusDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const winOverlay = document.getElementById("winOverlay");
@@ -36,6 +37,7 @@ const state = {
   won: false,
   level: 1,
   moves: 0,
+  score: 0,
   player: { x: 1, y: 1 },
   renderPos: { x: 1, y: 1 },
   trail: [],
@@ -79,6 +81,7 @@ function startGame() {
 function updateHud() {
   levelDisplay.textContent = String(state.level);
   movesDisplay.textContent = String(state.moves);
+  scoreDisplay.textContent = String(state.score);
   if (!state.started) {
     statusDisplay.textContent = "READY";
     statusDisplay.style.color = "";
@@ -120,7 +123,9 @@ function movePlayer(dx, dy) {
   if (MAZE[nextY][nextX] === 3) {
     state.won = true;
     state.routeQueue = [];
-    winMessage.textContent = `Level ${state.level} completed! Packet reached DST in ${state.moves} moves.`;
+    const points = Math.max(50, 200 - state.moves * 2);
+    state.score += points;
+    winMessage.textContent = `Level ${state.level} completed! +${points} pts (reached DST in ${state.moves} moves).`;
     winOverlay.classList.remove("hidden");
   }
 
