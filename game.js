@@ -178,6 +178,7 @@ function advanceLevel() {
     state.level += 1;
   } else {
     state.level = 1;
+    state.score = 0;
   }
   resetGame();
 }
@@ -298,7 +299,16 @@ function movePlayer(dx, dy) {
     const points = Math.max(50, 200 - state.moves * 2);
     state.score += points;
     playDeliverySound();
-    winMessage.textContent = `Level ${state.level} completed! +${points} pts (reached DST in ${state.moves} moves).`;
+    const isFinalLevel = state.level >= LEVELS.length;
+    if (isFinalLevel) {
+      winOverlay.querySelector("h2").textContent = "Victory!";
+      winMessage.textContent = `All ${LEVELS.length} levels completed! Final score: ${state.score} pts (+${points} pts).`;
+      nextBtn.textContent = "Play Again";
+    } else {
+      winOverlay.querySelector("h2").textContent = "Level Completed!";
+      winMessage.textContent = `Level ${state.level} completed! +${points} pts (reached DST in ${state.moves} moves).`;
+      nextBtn.textContent = "Next Level";
+    }
     winOverlay.classList.remove("hidden");
   } else {
     playMoveSound();
