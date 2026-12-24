@@ -20,6 +20,8 @@ const LEVELS = [
   {
     name: "Tutorial",
     timeLimit: 75,
+    packetSpeed: 12,
+    routeStepTime: 0.17,
     maze: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -39,6 +41,8 @@ const LEVELS = [
   {
     name: "Network Core",
     timeLimit: 45,
+    packetSpeed: 16,
+    routeStepTime: 0.13,
     maze: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -63,6 +67,8 @@ const LEVELS = [
   {
     name: "Mainframe Overload",
     timeLimit: 40,
+    packetSpeed: 20,
+    routeStepTime: 0.1,
     maze: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 4, 1],
@@ -700,10 +706,11 @@ function animate(time) {
     }
   }
 
-  // Step through queued click-to-route waypoints
+  // Step through queued click-to-route waypoints using level packet speed
+  const currentLevel = LEVELS[Math.min(state.level - 1, LEVELS.length - 1)];
   if (state.started && !state.won && !state.gameOver && state.routeQueue.length > 0) {
     state.routeTimer += dt;
-    if (state.routeTimer >= 0.14) {
+    if (state.routeTimer >= currentLevel.routeStepTime) {
       state.routeTimer = 0;
       const next = state.routeQueue.shift();
       movePlayer(next.x - state.player.x, next.y - state.player.y);
@@ -711,7 +718,7 @@ function animate(time) {
   }
 
   // Smoothly interpolate packet position toward target tile
-  const speed = 16;
+  const speed = currentLevel.packetSpeed;
   const factor = 1 - Math.exp(-speed * dt);
   state.renderPos.x += (state.player.x - state.renderPos.x) * factor;
   state.renderPos.y += (state.player.y - state.renderPos.y) * factor;
