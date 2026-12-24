@@ -194,7 +194,7 @@ function drawNetworkPaths() {
   ctx.restore();
 }
 
-function drawGrid() {
+function drawGrid(time = 0) {
   // Deep dark-blue arena gradient
   const bgGrad = ctx.createRadialGradient(
     canvas.width / 2,
@@ -269,16 +269,47 @@ function drawGrid() {
       }
 
       if (tile === 3) {
-        ctx.fillStyle = "rgba(34, 245, 154, 0.2)";
-        ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
-        ctx.strokeStyle = "#22f59a";
+        const cx = px + TILE_SIZE / 2;
+        const cy = py + TILE_SIZE / 2;
+        const pulse = 0.5 + 0.5 * Math.sin(time * 0.006);
+
+        ctx.save();
+        // Expanding glowing beacon ring
+        const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, TILE_SIZE * (0.62 + pulse * 0.2));
+        halo.addColorStop(0, "rgba(34, 245, 154, 0.55)");
+        halo.addColorStop(0.55, "rgba(34, 245, 154, 0.18)");
+        halo.addColorStop(1, "rgba(34, 245, 154, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(cx, cy, TILE_SIZE * (0.62 + pulse * 0.2), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer pulsing circle
+        ctx.strokeStyle = `rgba(34, 245, 154, ${0.45 + pulse * 0.45})`;
         ctx.lineWidth = 2;
-        ctx.strokeRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-        ctx.fillStyle = "#22f59a";
+        ctx.shadowColor = "#22f59a";
+        ctx.shadowBlur = 14 + pulse * 8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, TILE_SIZE * (0.36 + pulse * 0.08), 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Solid glowing destination pad
+        ctx.fillStyle = "#08291f";
+        ctx.strokeStyle = "#22f59a";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, TILE_SIZE * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bold high-contrast label
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = "#b8ffe0";
         ctx.font = "bold 9px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("DST", px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+        ctx.fillText("DST", cx, cy);
+        ctx.restore();
       }
     }
   }
@@ -364,7 +395,7 @@ function drawPacket(time = 0) {
 }
 
 function render(time = 0) {
-  drawGrid();
+  drawGrid(time);
   drawTrail();
   drawPacket(time);
 }
