@@ -35,6 +35,22 @@ const ROWS = MAZE.length;
 const COLS = MAZE[0].length;
 const TILE_SIZE = canvas.width / COLS;
 
+const HAZARDS_CONFIG = [
+  { x1: 5, y1: 1, x2: 9, y2: 1, speed: 1.8 },
+  { x1: 1, y1: 5, x2: 7, y2: 5, speed: 2.1 },
+  { x1: 6, y1: 7, x2: 9, y2: 7, speed: 1.9 },
+];
+
+function createHazards() {
+  return HAZARDS_CONFIG.map((cfg) => ({
+    ...cfg,
+    x: cfg.x1,
+    y: cfg.y1,
+    dir: 1,
+    progress: 0,
+  }));
+}
+
 const LEVEL_TIME_LIMIT = 60;
 
 const state = {
@@ -51,6 +67,7 @@ const state = {
   routeQueue: [],
   routeTimer: 0,
   collisionFlash: 0,
+  hazards: createHazards(),
 };
 
 function findTile(type) {
@@ -74,6 +91,7 @@ function resetGame() {
   state.collisionFlash = 0;
   state.moves = 0;
   state.timeLeft = LEVEL_TIME_LIMIT;
+  state.hazards = createHazards();
   state.won = false;
   state.gameOver = false;
   winOverlay.classList.add("hidden");
@@ -474,9 +492,45 @@ function drawPacket(time = 0) {
   ctx.restore();
 }
 
+function drawHazards(time = 0) {
+  state.hazards.forEach((hz, idx) => {
+    const cx = hz.x * TILE_SIZE + TILE_SIZE / 2;
+    const cy = hz.y * TILE_SIZE + TILE_SIZE / 2;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.01 + idx);
+    const size = TILE_SIZE * (0.24 + pulse * 0.04);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, TILE_SIZE * 0.5);
+    halo.addColorStop(0, "rgba(255, 56, 100, 0.55)");
+    halo.addColorStop(1, "rgba(255, 56, 100, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, TILE_SIZE * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowColor = "#ff3864";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#ff3864";
+    ctx.strokeStyle = "#ffd6e0";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -size);
+    ctx.lineTo(size, size * 0.8);
+    ctx.lineTo(-size, size * 0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  });
+}
+
 function render(time = 0) {
   drawGrid(time);
   drawTrail();
+  drawHazards(time);
   drawPacket(time);
 }
 
@@ -537,10 +591,43 @@ function animate(time) {
     if (state.timeLeft === 0) {
       state.gameOver = true;
       state.routeQueue = [];
+      gameOverOverlay.querySelector("h2").textContent = "Time's Up!";
+      gameOverOverlay.querySelector("p").textContent =
+        "The packet did not reach the destination before the timer reached zero.";
       gameOverOverlay.classList.remove("hidden");
       updateHud();
     } else if (Math.ceil(state.timeLeft) !== prevSecond) {
       updateHud();
+    }
+  }
+
+  // Move patrolling network hazards and check collision with player packet
+  if (state.started && !state.won && !state.gameOver) {
+    for (const hz of state.hazards) {
+      const dist = Math.hypot(hz.x2 - hz.x1, hz.y2 - hz.y1) || 1;
+      hz.progress += (hz.speed / dist) * dt * hz.dir;
+      if (hz.progress >= 1) {
+        hz.progress = 1;
+        hz.dir = -1;
+      } else if (hz.progress <= 0) {
+        hz.progress = 0;
+        hz.dir = 1;
+      }
+      hz.x = hz.x1 + (hz.x2 - hz.x1) * hz.progress;
+      hz.y = hz.y1 + (hz.y2 - hz.y1) * hz.progress;
+
+      const gap = Math.hypot(state.renderPos.x - hz.x, state.renderPos.y - hz.y);
+      if (gap < 0.45) {
+        state.gameOver = true;
+        state.routeQueue = [];
+        state.collisionFlash = 0.5;
+        gameOverOverlay.querySelector("h2").textContent = "Packet Intercepted!";
+        gameOverOverlay.querySelector("p").textContent =
+          "A moving network hazard hit your packet. Try routing around it.";
+        gameOverOverlay.classList.remove("hidden");
+        updateHud();
+        break;
+      }
     }
   }
 
