@@ -399,6 +399,21 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
   }
 
+  const isMoveKey = [
+    "arrowup",
+    "arrowdown",
+    "arrowleft",
+    "arrowright",
+    "w",
+    "a",
+    "s",
+    "d",
+  ].includes(key);
+
+  if (isMoveKey && !state.started) {
+    startGame();
+  }
+
   if (key === "arrowup" || key === "w") movePlayer(0, -1);
   else if (key === "arrowdown" || key === "s") movePlayer(0, 1);
   else if (key === "arrowleft" || key === "a") movePlayer(-1, 0);
