@@ -16,33 +16,58 @@ const retryBtn = document.getElementById("retryBtn");
 const resetBtn = document.getElementById("resetBtn");
 
 // 0 = path, 1 = wall, 2 = start (SRC), 3 = destination (DST), 4 = congestion (BUSY)
-const MAZE = [
-  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-  [1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-  [1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1],
-  [1, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 1, 0, 0, 1],
-  [1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1],
-  [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 4, 0, 0, 0, 0, 1],
-  [1, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1],
-  [1, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-  [1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1],
-  [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
-  [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 3, 1],
-  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+const LEVELS = [
+  {
+    name: "Tutorial",
+    timeLimit: 90,
+    maze: [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 2, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 3, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    ],
+    hazards: [],
+  },
+  {
+    name: "Network Core",
+    timeLimit: 60,
+    maze: [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      [1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1],
+      [1, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 1, 0, 0, 1],
+      [1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1],
+      [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 4, 0, 0, 0, 0, 1],
+      [1, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1],
+      [1, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      [1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+      [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    ],
+    hazards: [
+      { x1: 5, y1: 1, x2: 9, y2: 1, speed: 1.8 },
+      { x1: 1, y1: 5, x2: 7, y2: 5, speed: 2.1 },
+      { x1: 6, y1: 7, x2: 9, y2: 7, speed: 1.9 },
+    ],
+  },
 ];
 
+let MAZE = LEVELS[0].maze;
 const ROWS = MAZE.length;
 const COLS = MAZE[0].length;
 const TILE_SIZE = canvas.width / COLS;
 
-const HAZARDS_CONFIG = [
-  { x1: 5, y1: 1, x2: 9, y2: 1, speed: 1.8 },
-  { x1: 1, y1: 5, x2: 7, y2: 5, speed: 2.1 },
-  { x1: 6, y1: 7, x2: 9, y2: 7, speed: 1.9 },
-];
-
-function createHazards() {
-  return HAZARDS_CONFIG.map((cfg) => ({
+function createHazards(levelIndex = 0) {
+  return LEVELS[levelIndex].hazards.map((cfg) => ({
     ...cfg,
     x: cfg.x1,
     y: cfg.y1,
@@ -51,8 +76,6 @@ function createHazards() {
   }));
 }
 
-const LEVEL_TIME_LIMIT = 60;
-
 const state = {
   started: false,
   won: false,
@@ -60,14 +83,14 @@ const state = {
   level: 1,
   moves: 0,
   score: 0,
-  timeLeft: LEVEL_TIME_LIMIT,
-  player: { x: 1, y: 1 },
-  renderPos: { x: 1, y: 1 },
+  timeLeft: LEVELS[0].timeLimit,
+  player: { x: 2, y: 3 },
+  renderPos: { x: 2, y: 3 },
   trail: [],
   routeQueue: [],
   routeTimer: 0,
   collisionFlash: 0,
-  hazards: createHazards(),
+  hazards: createHazards(0),
 };
 
 function findTile(type) {
@@ -82,6 +105,8 @@ function findTile(type) {
 }
 
 function resetGame() {
+  const levelIndex = Math.min(state.level - 1, LEVELS.length - 1);
+  MAZE = LEVELS[levelIndex].maze;
   const start = findTile(2);
   state.player = { x: start.x, y: start.y };
   state.renderPos = { x: start.x, y: start.y };
@@ -90,14 +115,23 @@ function resetGame() {
   state.routeTimer = 0;
   state.collisionFlash = 0;
   state.moves = 0;
-  state.timeLeft = LEVEL_TIME_LIMIT;
-  state.hazards = createHazards();
+  state.timeLeft = LEVELS[levelIndex].timeLimit;
+  state.hazards = createHazards(levelIndex);
   state.won = false;
   state.gameOver = false;
   winOverlay.classList.add("hidden");
   gameOverOverlay.classList.add("hidden");
   updateHud();
   render();
+}
+
+function advanceLevel() {
+  if (state.level < LEVELS.length) {
+    state.level += 1;
+  } else {
+    state.level = 1;
+  }
+  resetGame();
 }
 
 function startGame() {
@@ -722,7 +756,7 @@ canvas.addEventListener("click", (event) => {
 });
 
 startBtn.addEventListener("click", startGame);
-nextBtn.addEventListener("click", resetGame);
+nextBtn.addEventListener("click", advanceLevel);
 retryBtn.addEventListener("click", resetGame);
 resetBtn.addEventListener("click", () => {
   if (state.started) resetGame();
