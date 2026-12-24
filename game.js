@@ -15,16 +15,16 @@ const nextBtn = document.getElementById("nextBtn");
 const retryBtn = document.getElementById("retryBtn");
 const resetBtn = document.getElementById("resetBtn");
 
-// 0 = path, 1 = wall, 2 = start (SRC), 3 = destination (DST)
+// 0 = path, 1 = wall, 2 = start (SRC), 3 = destination (DST), 4 = congestion (BUSY)
 const MAZE = [
   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
   [1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
   [1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1],
-  [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+  [1, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 1, 0, 0, 1],
   [1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1],
-  [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+  [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 4, 0, 0, 0, 0, 1],
   [1, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1],
-  [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+  [1, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
   [1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1],
   [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
   [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 3, 1],
@@ -114,7 +114,14 @@ function updateHud() {
 }
 
 function isObstacle(x, y) {
-  return y < 0 || y >= ROWS || x < 0 || x >= COLS || MAZE[y][x] === 1;
+  return (
+    y < 0 ||
+    y >= ROWS ||
+    x < 0 ||
+    x >= COLS ||
+    MAZE[y][x] === 1 ||
+    MAZE[y][x] === 4
+  );
 }
 
 function movePlayer(dx, dy) {
@@ -151,8 +158,7 @@ function movePlayer(dx, dy) {
 }
 
 function drawNetworkPaths() {
-  const isWalkable = (x, y) =>
-    y >= 0 && y < ROWS && x >= 0 && x < COLS && MAZE[y][x] !== 1;
+  const isWalkable = (x, y) => !isObstacle(x, y);
 
   ctx.save();
   ctx.lineCap = "round";
@@ -289,6 +295,35 @@ function drawGrid(time = 0) {
 
   // Draw glowing connected network paths and nodes
   drawNetworkPaths();
+
+  // Draw congested (busy) network obstacle nodes
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (MAZE[y][x] !== 4) continue;
+
+      const px = x * TILE_SIZE;
+      const py = y * TILE_SIZE;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 0.008 + x + y);
+
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 136, 0, ${0.18 + pulse * 0.16})`;
+      ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+      ctx.strokeStyle = `rgba(255, 145, 0, ${0.65 + pulse * 0.3})`;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = "#ff7b00";
+      ctx.shadowBlur = 10 + pulse * 6;
+      ctx.strokeRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffd180";
+      ctx.font = "bold 8px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("BUSY", px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+      ctx.restore();
+    }
+  }
 
   // Draw SRC and DST endpoint nodes on top
   for (let y = 0; y < ROWS; y++) {
@@ -448,13 +483,7 @@ function render(time = 0) {
 let lastTime = 0;
 
 function findRoute(start, target) {
-  if (
-    target.y < 0 ||
-    target.y >= ROWS ||
-    target.x < 0 ||
-    target.x >= COLS ||
-    MAZE[target.y][target.x] === 1
-  ) {
+  if (isObstacle(target.x, target.y)) {
     return [];
   }
 
@@ -486,14 +515,7 @@ function findRoute(start, target) {
       const nx = cur.x + dx;
       const ny = cur.y + dy;
       const nk = key(nx, ny);
-      if (
-        ny >= 0 &&
-        ny < ROWS &&
-        nx >= 0 &&
-        nx < COLS &&
-        MAZE[ny][nx] !== 1 &&
-        !visited.has(nk)
-      ) {
+      if (!isObstacle(nx, ny) && !visited.has(nk)) {
         visited.add(nk);
         parent.set(nk, cur);
         queue.push({ x: nx, y: ny });
