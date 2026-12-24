@@ -57,11 +57,20 @@
         <p>The packet did not reach the destination before the timer reached zero.</p>
         <button id="retryBtn" type="button">Try Again</button>
       </div>
+
+      <div class="overlay hidden" id="pauseOverlay">
+        <h2>Paused</h2>
+        <p>Take a breather. Resume whenever you're ready to continue routing.</p>
+        <button id="resumeBtn" type="button">Resume</button>
+      </div>
     </main>
 
     <footer class="controls-bar">
       <span>Move: <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
-      <button id="resetBtn" type="button" class="secondary-btn">Reset (R)</button>
+      <div>
+        <button id="pauseBtn" type="button" class="secondary-btn">Pause (P)</button>
+        <button id="resetBtn" type="button" class="secondary-btn">Reset (R)</button>
+      </div>
     </footer>
   </div>
 

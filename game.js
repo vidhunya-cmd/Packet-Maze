@@ -9,10 +9,13 @@ const statusDisplay = document.getElementById("statusDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const winOverlay = document.getElementById("winOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
+const pauseOverlay = document.getElementById("pauseOverlay");
 const winMessage = document.getElementById("winMessage");
 const startBtn = document.getElementById("startBtn");
 const nextBtn = document.getElementById("nextBtn");
 const retryBtn = document.getElementById("retryBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const resumeBtn = document.getElementById("resumeBtn");
 const resetBtn = document.getElementById("resetBtn");
 
 // 0 = path, 1 = wall, 2 = start (SRC), 3 = destination (DST), 4 = congestion (BUSY)
@@ -111,6 +114,7 @@ function createHazards(levelIndex = 0) {
 
 const state = {
   started: false,
+  paused: false,
   won: false,
   gameOver: false,
   level: 1,
@@ -152,10 +156,21 @@ function resetGame() {
   state.hazards = createHazards(levelIndex);
   state.won = false;
   state.gameOver = false;
+  state.paused = false;
   winOverlay.classList.add("hidden");
   gameOverOverlay.classList.add("hidden");
+  pauseOverlay.classList.add("hidden");
+  pauseBtn.textContent = "Pause (P)";
   updateHud();
   render();
+}
+
+function togglePause() {
+  if (!state.started || state.won || state.gameOver) return;
+  state.paused = !state.paused;
+  pauseOverlay.classList.toggle("hidden", !state.paused);
+  pauseBtn.textContent = state.paused ? "Resume (P)" : "Pause (P)";
+  updateHud();
 }
 
 function advanceLevel() {
@@ -228,6 +243,9 @@ function updateHud() {
   if (!state.started) {
     statusDisplay.textContent = "READY";
     statusDisplay.style.color = "";
+  } else if (state.paused) {
+    statusDisplay.textContent = "PAUSED";
+    statusDisplay.style.color = "#ffd180";
   } else if (state.won) {
     statusDisplay.textContent = "DELIVERED";
     statusDisplay.style.color = "#22f59a";
@@ -255,7 +273,7 @@ function isObstacle(x, y) {
 }
 
 function movePlayer(dx, dy) {
-  if (!state.started || state.won || state.gameOver) return false;
+  if (!state.started || state.paused || state.won || state.gameOver) return false;
 
   const nextX = state.player.x + dx;
   const nextY = state.player.y + dy;
@@ -701,7 +719,7 @@ function animate(time) {
   lastTime = time;
 
   // Update countdown timer while actively playing
-  if (state.started && !state.won && !state.gameOver) {
+  if (state.started && !state.paused && !state.won && !state.gameOver) {
     const prevSecond = Math.ceil(state.timeLeft);
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     if (state.timeLeft === 0) {
@@ -718,7 +736,7 @@ function animate(time) {
   }
 
   // Move patrolling network hazards and check collision with player packet
-  if (state.started && !state.won && !state.gameOver) {
+  if (state.started && !state.paused && !state.won && !state.gameOver) {
     for (const hz of state.hazards) {
       const dist = Math.hypot(hz.x2 - hz.x1, hz.y2 - hz.y1) || 1;
       hz.progress += (hz.speed / dist) * dt * hz.dir;
@@ -758,7 +776,7 @@ function animate(time) {
 
   // Step through queued click-to-route waypoints using level packet speed
   const currentLevel = LEVELS[Math.min(state.level - 1, LEVELS.length - 1)];
-  if (state.started && !state.won && !state.gameOver && state.routeQueue.length > 0) {
+  if (state.started && !state.paused && !state.won && !state.gameOver && state.routeQueue.length > 0) {
     state.routeTimer += dt;
     if (state.routeTimer >= currentLevel.routeStepTime) {
       state.routeTimer = 0;
@@ -811,6 +829,13 @@ window.addEventListener("keydown", (event) => {
     state.routeQueue = [];
   }
 
+  if (key === "p" && state.started) {
+    togglePause();
+    return;
+  }
+
+  if (state.paused) return;
+
   if (key === "arrowup" || key === "w") movePlayer(0, -1);
   else if (key === "arrowdown" || key === "s") movePlayer(0, 1);
   else if (key === "arrowleft" || key === "a") movePlayer(-1, 0);
@@ -842,6 +867,8 @@ canvas.addEventListener("click", (event) => {
 startBtn.addEventListener("click", startGame);
 nextBtn.addEventListener("click", advanceLevel);
 retryBtn.addEventListener("click", resetGame);
+pauseBtn.addEventListener("click", togglePause);
+resumeBtn.addEventListener("click", togglePause);
 resetBtn.addEventListener("click", () => {
   if (state.started) resetGame();
 });
