@@ -303,26 +303,70 @@ function drawTrail() {
   ctx.restore();
 }
 
-function drawPacket() {
+function drawPacket(time = 0) {
   const cx = state.player.x * TILE_SIZE + TILE_SIZE / 2;
   const cy = state.player.y * TILE_SIZE + TILE_SIZE / 2;
-  const size = TILE_SIZE * 0.44;
+  const pulse = 1 + Math.sin(time * 0.005) * 0.1;
+  const half = TILE_SIZE * 0.28 * pulse;
 
   ctx.save();
-  ctx.shadowColor = "#00e5ff";
-  ctx.shadowBlur = 12;
-  ctx.fillStyle = "#00e5ff";
-  ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
+  ctx.translate(cx, cy);
 
-  ctx.fillStyle = "#03131f";
-  ctx.fillRect(cx - size / 4, cy - size / 4, size / 2, size / 2);
+  // Soft outer radial halo
+  const halo = ctx.createRadialGradient(0, 0, half * 0.2, 0, 0, half * 2.1);
+  halo.addColorStop(0, "rgba(0, 229, 255, 0.55)");
+  halo.addColorStop(0.5, "rgba(0, 180, 255, 0.18)");
+  halo.addColorStop(1, "rgba(0, 180, 255, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, half * 2.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing outer diamond packet body
+  ctx.shadowColor = "#00e5ff";
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = "#00e5ff";
+  ctx.strokeStyle = "#d8fbff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -half);
+  ctx.lineTo(half, 0);
+  ctx.lineTo(0, half);
+  ctx.lineTo(-half, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Dark inner core frame
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#04182e";
+  const inner = half * 0.52;
+  ctx.beginPath();
+  ctx.moveTo(0, -inner);
+  ctx.lineTo(inner, 0);
+  ctx.lineTo(0, inner);
+  ctx.lineTo(-inner, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bright data core dot
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(0, 0, half * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }
 
-function render() {
+function render(time = 0) {
   drawGrid();
   drawTrail();
-  drawPacket();
+  drawPacket(time);
+}
+
+function animate(time) {
+  render(time);
+  requestAnimationFrame(animate);
 }
 
 window.addEventListener("keydown", (event) => {
@@ -345,5 +389,6 @@ resetBtn.addEventListener("click", () => {
   if (state.started) resetGame();
 });
 
-// Initial render
+// Initial render and animation loop
 resetGame();
+requestAnimationFrame(animate);
