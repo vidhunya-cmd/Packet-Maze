@@ -4,12 +4,15 @@ const ctx = canvas.getContext("2d");
 const levelDisplay = document.getElementById("levelDisplay");
 const movesDisplay = document.getElementById("movesDisplay");
 const scoreDisplay = document.getElementById("scoreDisplay");
+const timerDisplay = document.getElementById("timerDisplay");
 const statusDisplay = document.getElementById("statusDisplay");
 const startOverlay = document.getElementById("startOverlay");
 const winOverlay = document.getElementById("winOverlay");
+const gameOverOverlay = document.getElementById("gameOverOverlay");
 const winMessage = document.getElementById("winMessage");
 const startBtn = document.getElementById("startBtn");
 const nextBtn = document.getElementById("nextBtn");
+const retryBtn = document.getElementById("retryBtn");
 const resetBtn = document.getElementById("resetBtn");
 
 // 0 = path, 1 = wall, 2 = start (SRC), 3 = destination (DST)
@@ -32,12 +35,16 @@ const ROWS = MAZE.length;
 const COLS = MAZE[0].length;
 const TILE_SIZE = canvas.width / COLS;
 
+const LEVEL_TIME_LIMIT = 60;
+
 const state = {
   started: false,
   won: false,
+  gameOver: false,
   level: 1,
   moves: 0,
   score: 0,
+  timeLeft: LEVEL_TIME_LIMIT,
   player: { x: 1, y: 1 },
   renderPos: { x: 1, y: 1 },
   trail: [],
@@ -66,8 +73,11 @@ function resetGame() {
   state.routeTimer = 0;
   state.collisionFlash = 0;
   state.moves = 0;
+  state.timeLeft = LEVEL_TIME_LIMIT;
   state.won = false;
+  state.gameOver = false;
   winOverlay.classList.add("hidden");
+  gameOverOverlay.classList.add("hidden");
   updateHud();
   render();
 }
@@ -82,12 +92,18 @@ function updateHud() {
   levelDisplay.textContent = String(state.level);
   movesDisplay.textContent = String(state.moves);
   scoreDisplay.textContent = String(state.score);
+  const seconds = Math.max(0, Math.ceil(state.timeLeft));
+  timerDisplay.textContent = `${seconds}s`;
+  timerDisplay.style.color = seconds <= 10 ? "#ff4d6d" : "";
   if (!state.started) {
     statusDisplay.textContent = "READY";
     statusDisplay.style.color = "";
   } else if (state.won) {
     statusDisplay.textContent = "DELIVERED";
     statusDisplay.style.color = "#22f59a";
+  } else if (state.gameOver) {
+    statusDisplay.textContent = "TIME UP";
+    statusDisplay.style.color = "#ff4d6d";
   } else if (state.collisionFlash > 0) {
     statusDisplay.textContent = "BLOCKED";
     statusDisplay.style.color = "#ff4d6d";
@@ -102,7 +118,7 @@ function isObstacle(x, y) {
 }
 
 function movePlayer(dx, dy) {
-  if (!state.started || state.won) return false;
+  if (!state.started || state.won || state.gameOver) return false;
 
   const nextX = state.player.x + dx;
   const nextY = state.player.y + dy;
@@ -492,6 +508,20 @@ function animate(time) {
   const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0.016;
   lastTime = time;
 
+  // Update countdown timer while actively playing
+  if (state.started && !state.won && !state.gameOver) {
+    const prevSecond = Math.ceil(state.timeLeft);
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    if (state.timeLeft === 0) {
+      state.gameOver = true;
+      state.routeQueue = [];
+      gameOverOverlay.classList.remove("hidden");
+      updateHud();
+    } else if (Math.ceil(state.timeLeft) !== prevSecond) {
+      updateHud();
+    }
+  }
+
   // Decay collision feedback flash
   if (state.collisionFlash > 0) {
     state.collisionFlash = Math.max(0, state.collisionFlash - dt);
@@ -501,7 +531,7 @@ function animate(time) {
   }
 
   // Step through queued click-to-route waypoints
-  if (state.started && !state.won && state.routeQueue.length > 0) {
+  if (state.started && !state.won && !state.gameOver && state.routeQueue.length > 0) {
     state.routeTimer += dt;
     if (state.routeTimer >= 0.14) {
       state.routeTimer = 0;
@@ -584,6 +614,7 @@ canvas.addEventListener("click", (event) => {
 
 startBtn.addEventListener("click", startGame);
 nextBtn.addEventListener("click", resetGame);
+retryBtn.addEventListener("click", resetGame);
 resetBtn.addEventListener("click", () => {
   if (state.started) resetGame();
 });

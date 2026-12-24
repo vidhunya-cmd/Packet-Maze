@@ -27,6 +27,10 @@
           <span class="value" id="scoreDisplay">0</span>
         </div>
         <div class="stat">
+          <span class="label">TIME</span>
+          <span class="value" id="timerDisplay">60s</span>
+        </div>
+        <div class="stat">
           <span class="label">STATUS</span>
           <span class="value status-text" id="statusDisplay">READY</span>
         </div>
@@ -46,6 +50,12 @@
         <h2>Level Completed!</h2>
         <p id="winMessage">Packet reached the destination in 0 moves.</p>
         <button id="nextBtn" type="button">Play Again</button>
+      </div>
+
+      <div class="overlay hidden" id="gameOverOverlay">
+        <h2>Time's Up!</h2>
+        <p>The packet did not reach the destination before the timer reached zero.</p>
+        <button id="retryBtn" type="button">Try Again</button>
       </div>
     </main>
 
